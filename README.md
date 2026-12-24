@@ -1,6 +1,6 @@
 # CAD and Inventor for mechanical parts and 3D printing
 
-Area 5 of 9 under [ai-agent-skills](https://github.com/hussainaty/ai-agent-skills), which installs every area together.
+Area 5 of 10 under [ai-agent-skills](https://github.com/hussainaty/ai-agent-skills), which installs every area together.
 
 ## Skills
 
