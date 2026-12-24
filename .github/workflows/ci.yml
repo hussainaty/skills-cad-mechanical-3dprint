@@ -24,7 +24,7 @@ jobs:
         shell: bash
         run: |
           python -m pip install pillow ezdxf
-          for f in skills/*/requirements.txt; do [ -f "$f" ] && python -m pip install -r "$f"; done
+          for f in skills/*/requirements.txt; do if [ -f "$f" ]; then python -m pip install -r "$f"; fi; done
       - name: Validate skill metadata (agentskills.io format)
         run: python tools/validate_skills.py
       - name: Verify manifest hashes match the packaged skills
