@@ -43,6 +43,15 @@ def parse(text: str):
         yield no, code, args
 
 
+def macro_temps(a: dict):
+    """(hotend, bed) temperatures given to a start macro, None when not given. INITIAL_EXTRUDER=0 and NOZZLE_DIAMETER=0.4 are not temperatures."""
+    names = [k for k in a if not re.search(r"BED|CHAMBER|PREHEAT|SOAK|STANDBY|IDLE", k)]
+    hot = next((a[k] for rx, low in ((r"(EXTRUDER|HOTEND|NOZZLE|TOOL).*TEMP|TEMP.*(EXTRUDER|HOTEND|NOZZLE|TOOL)", 0), (r"^(EXTRUDER|HOTEND|NOZZLE)\d*$", 50),
+                                     (r"TEMP", 50)) for k in names if re.search(rx, k) and a[k] >= low), None)
+    bed = next((a[k] for rx in (r"BED.*TEMP|TEMP.*BED", r"^BED$") for k in a if re.search(rx, k)), None)
+    return hot, bed
+
+
 def check(text: str, bed=(220.0, 220.0, 250.0), material="PLA", nozzle=0.4, max_hotend=280.0, travel=None):
     out = []
 
@@ -55,12 +64,22 @@ def check(text: str, bed=(220.0, 220.0, 250.0), material="PLA", nozzle=0.4, max_
     homed = False
     xmin, ymin, xmax, ymax = travel or (-1, -1, bed[0] + 1, bed[1] + 1)
     commands = list(parse(text))
-    # one target per tool only when the file names tools in its heater commands; else all tools share one nozzle
-    per_tool = any(code in {"M104", "M109"} and "T" in a for _, code, a in commands)
+    # one target per tool only when the file heats two or more; else (filament changers) all tools share one nozzle
+    heated, active = set(), 0
+    if any(code in {"M104", "M109"} and "T" in a for _, code, a in commands):
+        for _, code, a in commands:
+            if re.fullmatch(r"T\d+", code):
+                active = int(code[1:])
+            elif code in {"M104", "M109"}:
+                heated.add(int(a.get("T", active)))        # without a T word the command is for the active tool
+    per_tool = len(heated) > 1
+    extruding: dict = {}                   # tool -> first line where it extrudes
     tool = 0
     targets: dict = {}                     # tool -> (line, target); target None = set by a macro, unknown
-    start_macro = end_macro = None
+    start_macro = None
+    macro_hot = None
     purge = 0
+    purge_edges, purge_heights = set(), set()
     first_purge = None
     printing = False                       # True once something was extruded over the bed
     hotend_targets, bed_targets = [], []
@@ -77,18 +96,16 @@ def check(text: str, bed=(220.0, 220.0, 250.0), material="PLA", nozzle=0.4, max_
     for no, code, a in commands:
         if code.startswith("MACRO "):
             name = code[6:]
-            if START_MACRO.fullmatch(name) and not homed and not unhomed_moves:
-                start_macro, homed = (no, name), True
-                hot = next((v for k, v in a.items() if re.search(r"EXTRUDER|HOTEND|NOZZLE", k)), None)
-                hot = a.get("TEMP", hot) if hot is None else hot
-                targets[None] = (no, hot)
+            if START_MACRO.fullmatch(name) and first_extrude_z is None:
+                first_macro, start_macro, homed = not start_macro, start_macro or (no, name), True
+                hot, bed_arg = macro_temps(a)
+                if hot is not None or first_macro and not any(t for _, t in targets.values()):
+                    targets, macro_hot = {None: (no, hot)}, hot             # it replaces an earlier M104 S0
                 if hot is not None:
                     hotend_targets.append((no, hot))
-                bed_arg = next((v for k, v in a.items() if "BED" in k), None)
                 if bed_arg is not None:
                     bed_targets.append((no, bed_arg)); last_bed_cmd = (no, bed_arg)
             elif END_MACRO.fullmatch(name):
-                end_macro = name
                 targets = {k: (no, 0.0) for k in targets}
                 last_bed_cmd = (no, 0.0)
             continue
@@ -139,6 +156,7 @@ def check(text: str, bed=(220.0, 220.0, 250.0), material="PLA", nozzle=0.4, max_
             time_s += (dist if dist else abs(de)) / (feed / 60)
         filament += de                     # net: a retraction and its un-retract cancel
         if de > 0:
+            extruding.setdefault(tool, no)
             _, hotend = targets.get(tool if per_tool else 0, targets.get(None, (0, 0.0)))
             if hotend is not None and hotend < tmin - 15:
                 cold += 1
@@ -155,6 +173,9 @@ def check(text: str, bed=(220.0, 220.0, 250.0), material="PLA", nozzle=0.4, max_
             if not travel and not printing and over <= PURGE_REACH - 1 and -0.05 <= new["Z"] <= bed[2]:
                 purge += 1
                 first_purge = first_purge or no
+                if de > 0 and dist > 0:
+                    purge_heights.add(round(new["Z"], 3))
+                    purge_edges |= {e for e, past in (("x-", xmin - new["X"]), ("x+", new["X"] - xmax), ("y-", ymin - new["Y"]), ("y+", new["Y"] - ymax)) if past > 0}
             else:
                 out_of_bed += 1
                 first_oob = first_oob or no
@@ -162,8 +183,11 @@ def check(text: str, bed=(220.0, 220.0, 250.0), material="PLA", nozzle=0.4, max_
             printing = True
         pos = new
 
+    # a purge stays past one side and near one height; past opposite sides or over several layers it is a model that does not fit
+    if {"x-", "x+"} <= purge_edges or {"y-", "y+"} <= purge_edges or len(purge_heights) > 2:
+        out_of_bed, first_oob, purge = out_of_bed + purge, first_purge, 0
     if start_macro:
-        known = targets.get(None, (0, None))[1] is not None or hotend_targets
+        known = macro_hot is not None or any(t for _, t in hotend_targets)
         add("WARN", "start-macro", f"{start_macro[1]} homes the printer{'' if known else ' and heats it'}: that is in the printer's own "
             "config and was not checked here", start_macro[0])
     if purge:
@@ -171,6 +195,11 @@ def check(text: str, bed=(220.0, 220.0, 250.0), material="PLA", nozzle=0.4, max_
             "line if the printer can reach there; give --travel to check against its real limits", first_purge)
     if unhomed_moves:
         add("FAIL", "homing", f"{unhomed_moves} move(s) before any G28 home", first_unhomed)
+    if len(heated) == 1:
+        for t, no in extruding.items():
+            if t not in heated:
+                add("WARN", "tool-not-heated", f"T{t} extrudes but only T{min(heated)} is heated: fine if they share one nozzle, "
+                    "cold if this printer has separate hotends", no)
     if cold:
         add("FAIL", "cold-extrusion", f"{cold} extruding move(s) while the hotend target is below {tmin - 15:g} C", first_cold)
     for no, t in hotend_targets:

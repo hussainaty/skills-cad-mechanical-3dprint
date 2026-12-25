@@ -87,11 +87,41 @@ class Checks(unittest.TestCase):
         self.assertEqual(self.fails(heat + "M104 T0 S0\nT0\n" + self.BODY), {"cold-extrusion"})
         self.assertEqual(self.fails("M104 S210\nG28\nT3\n" + self.BODY + "M104 S0\n"), set())      # filament changer, one nozzle
 
+        self.assertEqual(self.fails("G28\nM109 S210\nM104 T1 S0\n" + self.BODY + "M104 S0\n"), set())
+        one_heated = "M104 T0 S210\nG28\nT1\n" + self.BODY + "M104 T0 S0\n"
+        self.assertEqual((self.fails(one_heated), self.warns(one_heated)), (set(), {"tool-not-heated"}))
+
+    def test_a_purge_with_a_lift_or_many_short_lines(self):
+        head, tail = "M104 S210\nG28\nG1 Z0.3\n", "G92 E0\n" + self.BODY + "M104 S0\n"
+        lift = "G1 X-2 Y10\nG1 Y150 E9\nG1 X-3 Z0.4\nG1 Y10 E18\n"
+        short = "G1 X0 Y-3\n" + "".join(f"G1 X{n * 5} E{n}\n" for n in range(1, 14))
+        for purge in (lift, short):
+            self.assertEqual((self.fails(head + purge + tail), self.warns(head + purge + tail)), (set(), {"purge-off-bed"}))
+
+    def test_a_model_wider_than_the_bed_is_not_a_purge_line(self):
+        text, e = "M104 S210\nG28\n", 0
+        for z in (0.2, 0.4):
+            text += f"G1 Z{z}\nG1 X-5 Y-5\n"
+            for x, y in ((225, -5), (225, 225), (-5, 225), (-5, -5)):
+                e += 5; text += f"G1 X{x} Y{y} E{e} F1800\n"
+        self.assertEqual(self.fails(text), {"bounds"})
+        one_side = "M104 S210\nG28\n" + "".join(f"G1 Z{z}\nG1 X10 Y-5\nG1 X200 Y-5 E{n}\n" for n, z in ((5, 0.2), (10, 0.4), (15, 0.6)))
+        self.assertEqual(self.fails(one_side), {"bounds"})
+
     def test_klipper_start_macro(self):
         self.assertEqual(self.fails("START_PRINT BED_TEMP=60 EXTRUDER_TEMP=210\n" + self.BODY + "END_PRINT\n"), set())
         self.assertEqual(self.warns("START_PRINT BED_TEMP=60 EXTRUDER_TEMP=210\n" + self.BODY + "END_PRINT\n"), {"start-macro"})
         self.assertEqual(self.fails("PRINT_START\n" + self.BODY), set())
         self.assertEqual(self.fails("START_PRINT EXTRUDER_TEMP=120\n" + self.BODY), {"cold-extrusion"})
+        zero_first = "M104 S0\nM140 S0\nPRINT_START EXTRUDER=210 BED=60\n" + self.BODY + "PRINT_END\n"       # common slicer setup
+        self.assertEqual((self.fails(zero_first), self.warns(zero_first)), (set(), {"start-macro"}))
+        self.assertEqual(self.fails("G28\nPRINT_START EXTRUDER=210\n" + self.BODY), set())
+        for args in ("INITIAL_EXTRUDER=0 EXTRUDER_TEMP=210 BED_TEMP=60", "NOZZLE_DIAMETER=0.4 HOTEND=210", "NOZZLE_DIAMETER=0.4",
+                     "PREHEAT_TEMP=150 EXTRUDER=210", "SOAK_TEMP=50 EXTRUDER=210 BED=60", "TEMP=210"):
+            self.assertEqual(self.fails(f"START_PRINT {args}\n" + self.BODY), set(), args)
+        self.assertEqual(self.fails("START_PRINT BED_TEMP=60 EXTRUDER_TEMP=0\n" + self.BODY), {"cold-extrusion"})
+        self.assertEqual(self.fails("PRINT_START EXTRUDER_TEMP=120\nPRINT_START_PURGE\n" + self.BODY), {"cold-extrusion"})
+        self.assertEqual(self.fails("M104 S120\nPRINT_START\n" + self.BODY), {"cold-extrusion"})
         self.assertEqual(self.fails("EXCLUDE_OBJECT_START NAME=a\n" + self.BODY), {"homing", "cold-extrusion"})
 
     def test_purge_line_off_the_bed_edge(self):

@@ -25,7 +25,8 @@ Exit codes: 0 no FAIL, 1 a FAIL, 2 the file cannot be read.
 | cold-extrusion | FAIL: extruding while the active tool's target is 15 C below the material minimum |
 | hotend-temp, bed-temp | FAIL above the printer limit (`--max-hotend`, bed 130 C); WARN outside the material range |
 | bounds | FAIL: a move outside the build volume (1 mm tolerance on X/Y), or outside `--travel` when given |
-| purge-off-bed | WARN: up to 10 mm past the bed edge before printing starts, as some start codes do for a purge line |
+| purge-off-bed | WARN: up to 10 mm past the bed edge before printing starts, as some start codes do for a purge line (past one side only; opposite sides or several layers is `bounds`) |
+| tool-not-heated | WARN: a tool extrudes that is never heated: fine with a shared nozzle, cold with separate hotends |
 | start-macro | WARN: a Klipper `START_PRINT` style macro homes and heats; what it does is not visible in the file |
 | no-extrusion | FAIL: nothing is ever extruded while moving |
 | first-layer | WARN: first extruding layer outside 0.05 mm to 80 % of the nozzle |
@@ -43,7 +44,7 @@ without acceleration, so the slicer's own estimate is usually longer.
 
 ## Measured
 
-- **Unit tests** (`tests/`, 9): a clean slicer-style file, a file with seven planted faults, cold extrusion, relative
+- **Unit tests** (`tests/`, 11): a clean slicer-style file, a file with seven planted faults, cold extrusion, relative
   positioning and extrusion modes, material ranges, two hotends, Klipper macros, purge lines, exit codes.
 - **Not yet run on a real sliced file:** none was found on this machine.
 - **Lift:** not measured yet.

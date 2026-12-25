@@ -10,7 +10,7 @@
     {
       "name": "gcode-sanity",
       "description": "Reads FDM G-code before it is sent to a 3D printer and flags what can damage the printer or waste the print - moves before homing, extrusion before the hotend is hot, hotend or bed temperatures outside the printer limit or the material's range, moves outside the build volume, a first layer too high or too low, long retractions, impossible speeds and heaters left on at the end - and reports layers, filament length and weight, and a rough print time. Use after slicing, after editing G-code by hand or with an AI, or when sending a file from someone else.",
-      "tree_sha256": "abb8d5018b19f69292c7b12afacfd7d6c113ae58ea9773bfc13deb43f8e2f117"
+      "tree_sha256": "ed6f1e605c7ed941e71cec3295a2b1ec4552f4550289bea930603df7296fb046"
     },
     {
       "name": "printability-check",
