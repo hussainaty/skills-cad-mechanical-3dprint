@@ -6,6 +6,21 @@
       "name": "cad-agent",
       "description": "Lets any coding agent design parts for AutoCAD, Autodesk Inventor, Blender and 3D printing from one checked design spec - real dimensions, volume, mass, wall thickness and printer fit computed first, then a DXF drawing and AutoLISP solid for AutoCAD, a self-verifying Inventor COM script, a Blender preview and an STL whose mesh is checked against the math. Also routes to vetted live MCP connectors when AutoCAD or Inventor is installed. Use for mechanical parts, brackets, plates, flanges, enclosures, fixtures and 3D-print jobs, or when the user wants an agent to work inside AutoCAD or Inventor.",
       "tree_sha256": "0c7c8864c840889a820d33e56103de001c5ac3841a0bcbffb799acd1ed4a55fc"
+    },
+    {
+      "name": "gcode-sanity",
+      "description": "Reads FDM G-code before it is sent to a 3D printer and flags what can damage the printer or waste the print - moves before homing, extrusion before the hotend is hot, hotend or bed temperatures outside the printer limit or the material's range, moves outside the build volume, a first layer too high or too low, long retractions, impossible speeds and heaters left on at the end - and reports layers, filament length and weight, and a rough print time. Use after slicing, after editing G-code by hand or with an AI, or when sending a file from someone else.",
+      "tree_sha256": "abb8d5018b19f69292c7b12afacfd7d6c113ae58ea9773bfc13deb43f8e2f117"
+    },
+    {
+      "name": "printability-check",
+      "description": "Checks whether an STL mesh will print before it reaches the slicer - watertight (no open or non-manifold edges), flipped or inside-out normals, volume, fits the printer bed (with a 90 degree turn), overhang area that needs supports, walls thinner than the nozzle can print, separate floating bodies and files drawn in the wrong units. Use after exporting a part from CAD or an AI modelling tool (cad-agent, Sculta, Blender, OpenSCAD), before slicing, or when a print failed and the model is suspect.",
+      "tree_sha256": "c34150abf64abc05b030fe12ba9a6e9238d5b7fe16fadd653abd06176df751ad"
+    },
+    {
+      "name": "sheet-metal-bend",
+      "description": "Works out the flat-pattern (blank) length of a sheet-metal part with straight bends from thickness, inside radius, flange lengths and bend angles, using bend allowance, bend deduction and a K-factor, and checks shop rules - minimum bend radius for the material, flanges long enough for the press-brake V-die, holes far enough from a bend line and valid angles. Use when drawing a bracket, enclosure, channel or box for laser cutting and bending, when checking a flat pattern from CAD, or when quoting a sheet-metal part.",
+      "tree_sha256": "ac0bb62e4ea0b6096a87385b2bee61160d3f7a16c45011f52664b95b2953c375"
     }
   ]
 }

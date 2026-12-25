@@ -1,5 +1,7 @@
-__pycache__/
+*.blend1
+*.pyc
 *.pyc
 .vct-run/
+__pycache__/
+__pycache__/
 worktrees/
-*.blend1
