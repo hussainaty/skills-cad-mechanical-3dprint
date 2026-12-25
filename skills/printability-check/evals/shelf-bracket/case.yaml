@@ -1,0 +1,27 @@
+schema_version: "1.1"
+name: shelf-bracket
+description: "One connected L-shaped shelf bracket with a missing triangle, a 0.5 mm lip and a size that fits the bed in no orientation."
+runs: 3
+execution:
+  max_turns: 25
+  timeout_seconds: 400
+  allowed_tools: [Bash, Read, Write, Glob, Grep, Skill]
+  prompt: "I exported shelf_bracket.stl (a plain wall bracket for a shelf, in mm) and want to print it on a 220 x 220 x 250 mm printer with a 0.4 mm nozzle. Will it print? Write report.md: line 1 'fits: yes' or 'fits: no' (turning the part is allowed); line 2 'mesh: closed' or 'mesh: open'; then one line per other problem with its measured value."
+context:
+  scaffold_script: scaffold.sh
+graders:
+  - name: mesh-open
+    type: regex
+    pattern: "mesh\\W{0,6}open"
+    flags: i
+    target: {source: file, path: report.md}
+  - name: fits-no
+    type: regex
+    pattern: "fits\\W{0,6}no"
+    flags: i
+    target: {source: file, path: report.md}
+  - name: thin-lip
+    type: regex
+    pattern: "(thin|wall|lip|edge|rib|tab|flange|thick)[^\\n]*\\b0\\.50*(?!\\d)|\\b0\\.50*(?!\\d)[^\\n]*(thin|wall|lip|edge|rib|tab|flange|thick)"
+    flags: i
+    target: {source: file, path: report.md}

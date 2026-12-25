@@ -10,17 +10,17 @@
     {
       "name": "gcode-sanity",
       "description": "Reads FDM G-code before it is sent to a 3D printer and flags what can damage the printer or waste the print - moves before homing, extrusion before the hotend is hot, hotend or bed temperatures outside the printer limit or the material's range, moves outside the build volume, a first layer too high or too low, long retractions, impossible speeds and heaters left on at the end - and reports layers, filament length and weight, and a rough print time. Use after slicing, after editing G-code by hand or with an AI, or when sending a file from someone else.",
-      "tree_sha256": "ed6f1e605c7ed941e71cec3295a2b1ec4552f4550289bea930603df7296fb046"
+      "tree_sha256": "0299fdb18cc85507ead69292f76e0df4d85744921c7c3d7dc54fff590ab2e381"
     },
     {
       "name": "printability-check",
       "description": "Checks whether an STL mesh will print before it reaches the slicer - watertight (no open or non-manifold edges), flipped or inside-out normals, volume, fits the printer bed (with a 90 degree turn), overhang area that needs supports, walls thinner than the nozzle can print, separate floating bodies and files drawn in the wrong units. Use after exporting a part from CAD or an AI modelling tool (cad-agent, Sculta, Blender, OpenSCAD), before slicing, or when a print failed and the model is suspect.",
-      "tree_sha256": "c34150abf64abc05b030fe12ba9a6e9238d5b7fe16fadd653abd06176df751ad"
+      "tree_sha256": "3e3c9c15ef7badbbe94627caacfdb0e74f8f6588f90e3230178d9906a743a318"
     },
     {
       "name": "sheet-metal-bend",
       "description": "Works out the flat-pattern (blank) length of a sheet-metal part with straight bends from thickness, inside radius, flange lengths and bend angles, using bend allowance, bend deduction and a K-factor, and checks shop rules - minimum bend radius for the material, flanges long enough for the press-brake V-die, holes far enough from a bend line and valid angles. Use when drawing a bracket, enclosure, channel or box for laser cutting and bending, when checking a flat pattern from CAD, or when quoting a sheet-metal part.",
-      "tree_sha256": "ac0bb62e4ea0b6096a87385b2bee61160d3f7a16c45011f52664b95b2953c375"
+      "tree_sha256": "cadf35c919d0216d1ddc5fc4d7292116302ea3f16183a1cd02352bce8667530f"
     }
   ]
 }

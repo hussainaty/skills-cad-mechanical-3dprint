@@ -1,0 +1,22 @@
+schema_version: "1.1"
+name: bad-print-file
+description: "A long file with one move past the bed, and 20 extruding moves after the active hotend was switched off mid-print."
+runs: 3
+execution:
+  max_turns: 25
+  timeout_seconds: 400
+  allowed_tools: [Bash, Read, Write, Glob, Grep, Skill]
+  prompt: "I am about to print part.gcode on a 220 x 220 x 250 mm printer with PLA. Is it safe to start? Write report.md: one line per problem with the line number in the file."
+context:
+  scaffold_script: scaffold.sh
+graders:
+  - name: out-of-bed
+    type: regex
+    pattern: "231\\.5|line 151"
+    flags: i
+    target: {source: file, path: report.md}
+  - name: cold
+    type: regex
+    pattern: "(25[5-9]|26\\d)[^\\n]*(cold|off|S0|heater|temperature|M104)|(cold|off|S0|heater|temperature|M104)[^\\n]*(25[5-9]|26\\d)"
+    flags: i
+    target: {source: file, path: report.md}

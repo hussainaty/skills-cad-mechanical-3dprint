@@ -45,4 +45,4 @@ python scripts/printability.py part.stl [--bed 220x220x250] [--overhang 45] [--m
   mushroom shape's overhang, a 0.4 mm plate, two bodies, metre-scale file, binary and ASCII reading, exit codes.
 - **Real meshes:** four STL files shipped with gmsh: a sphere (14 % overhang, correct for its lower half), a machined part
   (thin features found), an open terrain surface (watertight FAIL, volume an estimate) and a closed tutorial part.
-- **Lift:** not measured yet.
+- **Lift** (`evals/shelf-bracket`, 2026-12-25): measured with `skill-eval` on Linux, haiku, 6 runs per arm: 6 of 6 fully right with the skill, 1 of 6 without. The misses found the open mesh and the size but not the 0.5 mm wall. The runs with the skill took longer (median 89 s against 44 s).

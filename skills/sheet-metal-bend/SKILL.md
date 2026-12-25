@@ -37,4 +37,4 @@ python scripts/sheet_metal.py --t 2 --r 2 --flanges 30,60,30 --angles 90,90 --ma
 - **Unit tests** (`tests/`, 9): a textbook 90 degree bend (T 2, R 2, K 0.44: BA 4.524, BD 3.476), outside and inside
   dimensions giving the same blank, a flat part, the K table, a good bracket, a cracking radius on 6061-T6, a short flange
   and a hole too close to a bend, a refused hem, exit codes.
-- **Lift:** not measured yet.
+- **Lift** (`evals/bracket-blank`, 2026-12-25): measured with `skill-eval` on Linux, haiku, 6 runs per arm: 6 of 6 fully right with the skill, 2 of 6 without. The misses never mentioned the flange that is too short for the die; one also had the wrong blank length.

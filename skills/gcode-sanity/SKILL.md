@@ -47,4 +47,4 @@ without acceleration, so the slicer's own estimate is usually longer.
 - **Unit tests** (`tests/`, 11): a clean slicer-style file, a file with seven planted faults, cold extrusion, relative
   positioning and extrusion modes, material ranges, two hotends, Klipper macros, purge lines, exit codes.
 - **Not yet run on a real sliced file:** none was found on this machine.
-- **Lift:** not measured yet.
+- **Lift** (`evals/bad-print-file`, 2026-12-25): measured with `skill-eval` on Linux, haiku, 6 runs per arm: no difference (6 of 6 both ways) on a 370-line file.
