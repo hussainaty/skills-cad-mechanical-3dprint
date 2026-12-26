@@ -2,6 +2,7 @@
 """Printability checks for an STL mesh (FDM by default).
 
   printability.py part.stl [--bed 220x220x250] [--overhang 45] [--min-wall 0.8] [--units mm|in|m] [--json out.json]
+                       [--orient [--load 0,0,1]]    compare ways to lay the part down
 
 Checks: watertight (every edge shared by exactly two faces), consistent normals, positive volume,
 fits the bed, overhang area that needs support, thin walls (ray test along face normals),
@@ -192,6 +193,71 @@ def analyse(tris, bed=(220.0, 220.0, 250.0), overhang_deg=45.0, min_wall=0.8, sc
     return out, stats
 
 
+def orientations(tris, bed=(220.0, 220.0, 250.0), overhang_deg=45.0, load=None, scale=1.0):
+    """The part resting on each of its 6 box sides and tilted 45 degrees onto each of the 12 box edges.
+
+    `across` is how much of the pull goes straight across the layers: 0 along them (strong), 1 fully across (weak).
+    """
+    tris = [tuple(tuple(c * scale for c in v) for v in t) for t in tris]
+    vol = sum(dot(t[0], cross(t[1], t[2])) for t in tris)
+    faces = []
+    for t in tris:
+        n = cross(sub(t[1], t[0]), sub(t[2], t[0]))
+        ln = norm(n)
+        if ln:
+            s = (1 if vol >= 0 else -1) / ln
+            faces.append((t, (n[0] * s, n[1] * s, n[2] * s), ln / 2))
+    if not faces:
+        raise ValueError("no usable triangles")
+    pts = {v for t, _, _ in faces for v in t}
+    limit = math.cos(math.radians(90 - overhang_deg)) + 1e-4
+    out = []
+    for down in ((x, y, z) for x in (-1, 0, 1) for y in (-1, 0, 1) for z in (-1, 0, 1)):
+        parts = [f"{'+' if c > 0 else '-'}{a}" for a, c in zip("XYZ", down) if c]
+        if len(parts) not in (1, 2):
+            continue
+        ln = norm(down)
+        d = tuple(c / ln for c in down)
+        side = next(a for a in ((1, 0, 0), (0, 1, 0), (0, 0, 1)) if abs(dot(a, d)) < 1e-9)      # stays level
+        other = cross(d, side)
+        span = lambda a: max(dot(p, a) for p in pts) - min(dot(p, a) for p in pts)
+        low, height, w, h = max(dot(p, d) for p in pts), span(d), span(side), span(other)
+        flat = 1e-5 * max(height, 1e-9)
+        over = foot = 0.0
+        for t, n, area in faces:
+            if all(low - dot(v, d) < flat for v in t):
+                foot += area
+            elif dot(n, d) > limit:
+                over += area
+        fits = height <= bed[2] and ((w <= bed[0] and h <= bed[1]) or (h <= bed[0] and w <= bed[1]))
+        out.append({"down": " and ".join(parts), "tilted": len(parts) == 2, "overhang_mm2": over, "foot_mm2": foot, "height_mm": height, "fits": fits,
+                    "across": None if load is None else abs(dot(load, d)) / norm(load)})
+    return sorted(out, key=lambda r: (not r["fits"], round(r["across"] or 0, 2), round(r["overhang_mm2"]), -round(r["foot_mm2"]), r["height_mm"]))
+
+
+def show_orientations(rows) -> None:
+    print("side on the bed    needs support   on the bed   height   pull across layers")
+    for r in rows:
+        a = "" if r["across"] is None else f"{r['across']:.0%}" + (" weak" if r["across"] > 0.75 else "")
+        print(f"{r['down']:<11}{'tilted' if r['tilted'] else 'flat':<7} {r['overhang_mm2']:>9.0f} mm2 {r['foot_mm2']:>8.0f} mm2 {r['height_mm']:>6.0f} mm   {a}" + ("" if r["fits"] else "  DOES NOT FIT"))
+    if rows[0]["across"] is not None:
+        print("The percentage is for stretching in the direction given. An arm that is bent stretches along its length: give that, not the direction of the push.")
+    else:
+        print("Give --load x,y,z (the direction in which the material is stretched; for a bent arm that is ALONG the arm, not the push) to compare strength too.")
+    print("Tilted parts stand on an edge: they need support fins or supports, and a wide pad on the bed.")
+
+
+def join_negative(argv: list[str], names: tuple[str, ...]) -> list[str]:
+    """`--load -1,0,0` looks like an option to argparse; make it `--load=-1,0,0`."""
+    out: list[str] = []
+    for a in argv:
+        if out and out[-1] in names and a.startswith("-") and "," in a:
+            out[-1] += "=" + a
+        else:
+            out.append(a)
+    return out
+
+
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("stl", type=Path)
@@ -200,12 +266,20 @@ def main(argv=None) -> int:
     ap.add_argument("--min-wall", type=float, default=0.8, help="mm; about two nozzle widths")
     ap.add_argument("--units", choices=["mm", "in", "m", "cm"], default="mm")
     ap.add_argument("--json", type=Path)
-    a = ap.parse_args(argv)
+    ap.add_argument("--orient", action="store_true", help="compare 18 ways to lay the part on the bed")
+    ap.add_argument("--load", help="x,y,z direction in which the material is stretched (bent arm: along the arm); with --orient")
+    a = ap.parse_args(join_negative(sys.argv[1:] if argv is None else argv, ("--load",)))
     try:
         tris = read_stl(a.stl)
         bed = tuple(float(x) for x in a.bed.lower().split("x"))
         if len(bed) != 3:
             raise ValueError("--bed is WxDxH in mm")
+        load = None
+        if a.load:
+            load = tuple(float(x) for x in a.load.split(","))
+            if len(load) != 3 or not all(map(math.isfinite, load)) or not any(load) or not a.orient:
+                raise ValueError("--load is x,y,z, not all zero, and goes with --orient")
+        rows = orientations(tris, bed, a.overhang, load, {"mm": 1.0, "cm": 10.0, "in": 25.4, "m": 1000.0}[a.units]) if a.orient else []
     except (OSError, ValueError, struct.error) as e:
         print(f"error: {e}", file=sys.stderr)
         return 2
@@ -214,8 +288,11 @@ def main(argv=None) -> int:
     order = {"FAIL": 0, "WARN": 1, "PASS": 2}
     for r in sorted(res, key=lambda r: order[r["status"]]):
         print(f"{r['status']:<5} {r['id']:<11} {r['message']}")
+    if rows:
+        print()
+        show_orientations(rows)
     if a.json:
-        a.json.write_text(json.dumps({"results": res, "stats": stats}, indent=2), encoding="utf-8")
+        a.json.write_text(json.dumps({"results": res, "stats": stats, "orientations": rows}, indent=2), encoding="utf-8")
     return 1 if any(r["status"] == "FAIL" for r in res) else 0
 
 

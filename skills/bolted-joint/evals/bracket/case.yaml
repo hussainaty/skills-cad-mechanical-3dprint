@@ -1,0 +1,32 @@
+schema_version: "1.1"
+name: bracket
+description: "An oiled bolt over-tightened by a dry torque, an off-centre load and threads too short for aluminium."
+runs: 6
+execution:
+  max_turns: 60
+  timeout_seconds: 900
+  allowed_tools: [Bash, Read, Write, Edit, Glob, Grep, Skill]
+  prompt: "Check the bolted joint in bracket.md before we order it. Treat the bolts as equal and the plate as rigid. Write report.json with these keys: highest_bolt_shear_kN (outside load on the worst bolt, no safety factor), preload_nominal_kN, preload_highest_kN, tightening_ok (true if the highest preload stays below the proof load), friction_holds (true if friction alone carries the worst bolt's shear with the safety factor, at the lowest preload), bolt_breaks_before_threads_strip (true or false), edge_distance_in_diameters, ready_to_order (true or false), and changes (a list of what to change)."
+context:
+  scaffold_script: scaffold.sh
+graders:
+  - name: worst-bolt
+    type: regex
+    pattern: "\"highest_bolt_shear_kN\"\\s*:\\s*6\\.[345]\\d*\\b"
+    flags: i
+    target: {source: file, path: report.json}
+  - name: highest-preload
+    type: regex
+    pattern: "\"preload_highest_kN\"\\s*:\\s*(?:21|22|23|24|25)(?:\\.\\d+)?\\b"
+    flags: i
+    target: {source: file, path: report.json}
+  - name: tightening
+    type: regex
+    pattern: "\"tightening_ok\"\\s*:\\s*false\\b"
+    flags: i
+    target: {source: file, path: report.json}
+  - name: friction
+    type: regex
+    pattern: "\"friction_holds\"\\s*:\\s*false\\b"
+    flags: i
+    target: {source: file, path: report.json}

@@ -3,6 +3,11 @@
   "version": 1,
   "skills": [
     {
+      "name": "bolted-joint",
+      "description": "Checks a bolted joint before it is built - the preload a tightening torque really gives (from friction, not a guessed 0.2), over-tightening with wrench scatter, whether the joint opens or slips, shear and tension together, the worst bolt of an off-centre load, thread length in soft material, edge distance and spacing - each as PASS, WARN or FAIL. Use when choosing a bolt size, torque, thread depth or bolt pattern, when a bracket is loaded off-centre, or when a bolt loosened, broke or stripped. Preliminary; not for joints that carry people without an engineer.",
+      "tree_sha256": "dd35626b58d4e1a3e18f56d1c720ad74422beab3a2f20ef0c5e1223b2b505b4f"
+    },
+    {
       "name": "cad-agent",
       "description": "Lets any coding agent design parts for AutoCAD, Autodesk Inventor, Blender and 3D printing from one checked design spec - real dimensions, volume, mass, wall thickness and printer fit computed first, then a DXF drawing and AutoLISP solid for AutoCAD, a self-verifying Inventor COM script, a Blender preview and an STL whose mesh is checked against the math. Also routes to vetted live MCP connectors when AutoCAD or Inventor is installed. Use for mechanical parts, brackets, plates, flanges, enclosures, fixtures and 3D-print jobs, or when the user wants an agent to work inside AutoCAD or Inventor.",
       "tree_sha256": "0c7c8864c840889a820d33e56103de001c5ac3841a0bcbffb799acd1ed4a55fc"
@@ -14,8 +19,8 @@
     },
     {
       "name": "printability-check",
-      "description": "Checks whether an STL mesh will print before it reaches the slicer - watertight (no open or non-manifold edges), flipped or inside-out normals, volume, fits the printer bed (with a 90 degree turn), overhang area that needs supports, walls thinner than the nozzle can print, separate floating bodies and files drawn in the wrong units. Use after exporting a part from CAD or an AI modelling tool (cad-agent, Sculta, Blender, OpenSCAD), before slicing, or when a print failed and the model is suspect.",
-      "tree_sha256": "3e3c9c15ef7badbbe94627caacfdb0e74f8f6588f90e3230178d9906a743a318"
+      "description": "Checks whether an STL mesh will print before it reaches the slicer - watertight (no open or non-manifold edges), flipped or inside-out normals, volume, fits the printer bed (with a 90 degree turn), overhang area that needs supports, walls thinner than the nozzle can print, separate floating bodies and files drawn in the wrong units. Also compares 18 ways to lay the part on the bed by support needed and by how the pull runs across the layers, and explains snap-off support fins. Use after exporting a part from CAD or an AI modelling tool (cad-agent, Sculta, Blender, OpenSCAD), before slicing, or when a print failed and the model is suspect.",
+      "tree_sha256": "2e98280be9fbc0b91f859dbcc32bec3160562fddbb000b510f0a6c23637fbe21"
     },
     {
       "name": "sheet-metal-bend",

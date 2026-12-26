@@ -72,6 +72,53 @@ class Mesh(unittest.TestCase):
         self.assertAlmostEqual(s["size_mm"][0], 50)
 
 
+class Orientation(unittest.TestCase):
+    PLATE = box(0, 0, 0, 100, 20, 4)
+
+    def rows(self, tris, **k):
+        return {(r["down"], r["tilted"]): r for r in pr.orientations(tris, **k)}
+
+    def test_eighteen_ways(self):
+        r = pr.orientations(self.PLATE)
+        self.assertEqual((len(r), sum(x["tilted"] for x in r)), (18, 12))
+
+    def test_flat_plate(self):
+        r = self.rows(self.PLATE, load=(1, 0, 0))
+        flat, up = r["-Z", False], r["-X", False]
+        self.assertAlmostEqual(flat["foot_mm2"], 2000)
+        self.assertAlmostEqual(flat["overhang_mm2"], 0)
+        self.assertAlmostEqual(flat["across"], 0)          # pulled along its layers
+        self.assertAlmostEqual(up["across"], 1)            # standing up: the layers are pulled apart
+        self.assertAlmostEqual(up["height_mm"], 100)
+
+    def test_tilt_by_hand(self):
+        r = self.rows(self.PLATE, load=(1, 0, 0))["-X and -Z", True]
+        self.assertAlmostEqual(r["across"], 0.5 ** 0.5)
+        self.assertAlmostEqual(r["height_mm"], 104 * 0.5 ** 0.5)
+        self.assertAlmostEqual(r["foot_mm2"], 0)
+        self.assertAlmostEqual(r["overhang_mm2"], 0)       # both lower sides lean exactly 45 degrees
+
+    def test_table_needs_support_only_when_upright(self):
+        table = box(0, 0, 0, 10, 10, 30) + box(-20, -20, 30, 30, 30, 34)
+        r = self.rows(table)
+        self.assertGreater(r["-Z", False]["overhang_mm2"], 2000)
+        self.assertAlmostEqual(r["+Z", False]["overhang_mm2"], 100)      # the open test mesh: leg end inside the plate
+
+    def test_too_tall_goes_last(self):
+        r = pr.orientations(box(0, 0, 0, 10, 10, 240), bed=(250, 250, 200))
+        self.assertTrue(r[0]["fits"])
+        self.assertFalse(r[-1]["fits"])
+
+    def test_bad_load(self):
+        import contextlib, io, struct, tempfile
+        with tempfile.TemporaryDirectory() as t:
+            f = Path(t, "p.stl")
+            f.write_bytes(bytes(80) + struct.pack("<I", 12) + b"".join(struct.pack("<12fH", 0, 0, 0, *(c for v in x for c in v), 0) for x in self.PLATE))
+            for args, code in (((), 0), (("--orient",), 0), (("--orient", "--load", "0,0,1"), 0), (("--orient", "--load", "-1,0,0"), 0), (("--orient", "--load", "0,0,0"), 2), (("--load", "0,0,1"), 2), (("--orient", "--load", "nan,0,1"), 2)):
+                with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
+                    self.assertEqual(pr.main([str(f), *args]), code, args)
+
+
 class Files(unittest.TestCase):
     def test_binary_and_ascii_and_bad(self):
         tris = box(0, 0, 0, 10, 10, 10)
